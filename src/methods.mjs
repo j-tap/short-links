@@ -1,4 +1,5 @@
 import fs from 'fs'
+import { fileURLToPath } from 'url'
 import { generateShortCode } from './utils.mjs'
 import { Link } from './db.mjs'
 import { config } from './config.mjs'
@@ -23,8 +24,21 @@ function noIndex (res) {
     return res
 }
 
+const ERROR_404_FILE = fileURLToPath(new URL('./public/error404.html', import.meta.url))
+
 export function show404Page (res) {
-    noIndex(res).status(404).sendFile(new URL('./public/error404.html', import.meta.url).pathname)
+    noIndex(res).status(404).sendFile(ERROR_404_FILE)
+}
+
+/** Ответ на ошибку: JSON для API-запросов (форма шлёт fetch), короткий текст для остальных */
+export function showErrorPage (req, res, status = 500) {
+    const message = status >= 500 ? 'Something went wrong, try again later' : 'Bad request'
+
+    noIndex(res).status(status)
+
+    if (req.path === '/short') return res.json({ error: message })
+
+    res.type('text/plain').send(message)
 }
 
 export function showBlockedPage (res) {

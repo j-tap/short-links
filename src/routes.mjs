@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'url'
 import express from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { config } from './config.mjs'
@@ -14,22 +15,24 @@ import {
 
 const router = express.Router()
 
+const INDEX_FILE = fileURLToPath(new URL('./public/index.html', import.meta.url))
+
 const limiters = [
     // Антифлуд: не чаще одной ссылки в LIMIT_SECONDS
     rateLimit({
         windowMs: config.limitSeconds * 1000,
-        max: 1,
+        limit: 1,
         message: { error: 'Too many requests, try again later' },
     }),
     // Потолки против массовой генерации фишинговых ссылок с одного IP
     rateLimit({
         windowMs: 60 * 60 * 1000,
-        max: config.createPerHour,
+        limit: config.createPerHour,
         message: { error: 'Hourly limit reached, try again later' },
     }),
     rateLimit({
         windowMs: 24 * 60 * 60 * 1000,
-        max: config.createPerDay,
+        limit: config.createPerDay,
         message: { error: 'Daily limit reached, try again tomorrow' },
     }),
 ]
@@ -37,12 +40,12 @@ const limiters = [
 // Перебор шестизначных кодов чужих ссылок
 const resolveLimiter = rateLimit({
     windowMs: 60 * 1000,
-    max: 120,
+    limit: 120,
     message: 'Too many requests, try again later',
 })
 
 router.get('/', (req, res) => {
-    res.sendFile(new URL('./public/index.html', import.meta.url).pathname)
+    res.sendFile(INDEX_FILE)
 })
 
 // Короткие ссылки не должны индексироваться: иначе домен попадает
@@ -52,7 +55,8 @@ router.get('/robots.txt', (req, res) => {
 })
 
 router.post('/short', limiters, async (req, res) => {
-    const { link } = req.body
+    // Express 5: без подходящего Content-Type тела нет вовсе (undefined)
+    const link = req.body?.link
 
     try {
         const result = await createUniqueLink(link)

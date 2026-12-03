@@ -132,3 +132,6 @@ dist
 
 # App
 database.sqlite
+
+# macOS
+.DS_Store

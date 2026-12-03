@@ -2,7 +2,11 @@
 services:
   svr9pro:
     ports: []
+    env_file:
+      - .env
     restart: unless-stopped
+    # Node не PID 1: SIGTERM доходит до приложения, оно успевает закрыть базу
+    init: true
     environment:
       NODE_ENV: production
     build:

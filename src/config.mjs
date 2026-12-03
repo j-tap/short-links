@@ -33,10 +33,12 @@ export const config = {
     origin: ORIGIN || `http://localhost:${num(PORT, 3000)}`,
 
     // Сколько секунд между двумя созданиями ссылки с одного IP
-    limitSeconds: num(LIMIT_SECONDS, 3),
+    // Не меньше 1: rate limiter не принимает нулевое окно
+    limitSeconds: Math.max(1, num(LIMIT_SECONDS, 3)),
     // Верхние пределы на массовую генерацию ссылок с одного IP
-    createPerHour: num(CREATE_PER_HOUR, 20),
-    createPerDay: num(CREATE_PER_DAY, 100),
+    // Не меньше 1: limit 0 в express-rate-limit блокирует всех, а не выключает лимит
+    createPerHour: Math.max(1, num(CREATE_PER_HOUR, 20)),
+    createPerDay: Math.max(1, num(CREATE_PER_DAY, 100)),
 
     // Количество прокси перед приложением (Traefik = 1).
     // Без этого express-rate-limit видит IP прокси и лимитирует всех разом.

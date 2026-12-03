@@ -7,26 +7,44 @@ import { defineLink } from './models.mjs'
 // и пропадала при каждой пересборке
 const db = new Sequelize({
     dialect: 'sqlite',
-    host: 'localhost',
     storage: fileURLToPath(new URL('../database.sqlite', import.meta.url)),
+    logging: false,
 })
 
 db.op = Sequelize.Op
 
 const Link = defineLink(db)
 
-// alter: true доносит новые колонки (is_blocked, is_suspicious, checked_at)
-// в уже существующую базу — без этого старая таблица останется без них
-db.sync({ alter: true })
-    .then(() => console.log('DB is ready'))
-    .catch((error) => console.error('DB sync error:', error.message))
+/**
+ * Создаёт таблицу, если её нет, и добавляет недостающие колонки.
+ *
+ * Не sync({ alter: true }): на SQLite он при каждом запуске пересоздаёт таблицу
+ * целиком (копия в links_backup → DROP → CREATE → обратная копия) по разу на колонку
+ * и без транзакции. Остановка контейнера посреди этого теряет ссылки.
+ */
+async function migrate () {
+    await db.sync()
 
-function migrate () {
-    Link.sync({ alter: true })
+    const qi = db.getQueryInterface()
+    const existing = await qi.describeTable(Link.getTableName())
+
+    for (const [name, attribute] of Object.entries(Link.getAttributes())) {
+        if (existing[attribute.field || name]) continue
+
+        await qi.addColumn(Link.getTableName(), attribute.field || name, {
+            type: attribute.type,
+            allowNull: attribute.allowNull !== false,
+            defaultValue: attribute.defaultValue,
+        })
+        console.log(`DB: added column ${name}`)
+    }
 }
+
+const ready = migrate()
+    .then(() => console.log('DB is ready'))
 
 export {
     db,
     Link,
-    migrate,
+    ready,
 }
