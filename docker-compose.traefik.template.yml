@@ -9,6 +9,9 @@ services:
       - "traefik.http.routers.svr9pro.rule=Host(`${TRAEFIK_DOMAIN}`)"
       - "traefik.http.routers.svr9pro.entrypoints=websecure"
       - "traefik.http.routers.svr9pro.tls.certresolver=myresolver"
+      # Ни Express, ни Traefik по умолчанию не сжимают: страница и CSS уходили
+      # целиком. Потоков и Range-запросов здесь нет, gzip безопасен для всего.
+      - "traefik.http.routers.svr9pro.middlewares=svr9pro-compress"
       - "traefik.http.services.svr9pro.loadbalancer.server.port=${PORT}"
 
       # HTTP redirect
@@ -18,6 +21,7 @@ services:
 
       # Middleware definition
       - "traefik.http.middlewares.shortlinks-https-redirect.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.svr9pro-compress.compress=true"
 
 networks:
   traefik:
